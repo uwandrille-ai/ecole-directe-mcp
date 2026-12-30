@@ -14,6 +14,9 @@ import { disciplineLabels, mapClassLife, mapGrades, mapPeriods, mapHomework, map
 import { fetchDocument } from './download.js';
 import { fetchDocuments } from './documents.js';
 import { fetchWorkspaceFiles, fetchWorkspaces } from './workspaces.js';
+import { createCloudFolder, fetchCloudFiles, uploadCloudFile } from './cloud.js';
+import { fetchMessage, fetchMessageContacts, fetchMessages, sendMessage, updateMessageState } from './messaging.js';
+import { answerQcmQuestion, fetchQcmQuestions, fetchQcms, finishQcm, startQcm } from './qcms.js';
 import { computeAverages } from './averages.js';
 import {
   fetchClassLife,
@@ -26,7 +29,6 @@ import {
   updateHomework,
 } from './edData.js';
 import type { RawAccount, RawHomeworkDate } from './edRaw.js';
-import { fetchMessage, fetchMessages } from './messaging.js';
 import type { EcoleDirecteClient, LoginCredentials, Session, TwoFactorChallenge } from './types.js';
 
 /**
@@ -187,6 +189,50 @@ export function createEcoleDirecteClient(): EcoleDirecteClient {
 
     async getWorkspaceFiles(session, workspaceId, folder) {
       return wrapCall(() => fetchWorkspaceFiles(session, workspaceId, folder));
+    },
+
+    async getCloudFiles(session, folder) {
+      return wrapCall(() => fetchCloudFiles(session, folder));
+    },
+
+    async getMessageContacts(session, kind) {
+      return wrapCall(() => fetchMessageContacts(session, kind));
+    },
+
+    async sendMessage(session, input) {
+      return wrapCall(() => sendMessage(session, input));
+    },
+
+    async updateMessageState(session, messageIds, action, schoolYear) {
+      return wrapCall(() => updateMessageState(session, messageIds, action, schoolYear));
+    },
+
+    async createCloudFolder(session, name, folder) {
+      return wrapCall(() => createCloudFolder(session, name, folder));
+    },
+
+    async uploadCloudFile(session, file, folder) {
+      return wrapCall(() => uploadCloudFile(session, file, folder));
+    },
+
+    async getQcms(session) {
+      return wrapCall(() => fetchQcms(session));
+    },
+
+    async getQcmQuestions(session, qcmId, associationId, schoolYear) {
+      return wrapCall(() => fetchQcmQuestions(session, qcmId, associationId, schoolYear));
+    },
+
+    async startQcm(session, qcmId, associationId, participantId) {
+      return wrapCall(() => startQcm(session, qcmId, associationId, participantId));
+    },
+
+    async answerQcmQuestion(session, qcmId, associationId, participantId, answer) {
+      return wrapCall(() => answerQcmQuestion(session, qcmId, associationId, participantId, answer));
+    },
+
+    async finishQcm(session, qcmId, associationId, participantId) {
+      return wrapCall(() => finishQcm(session, qcmId, associationId, participantId));
     },
 
     async getAuthStatus(session) {

@@ -21,6 +21,17 @@ const TOOL_LABELS: Record<string, string> = {
   read_message: 'Lecture de message',
   get_workspaces: 'Espaces de travail',
   get_workspace_files: "Fichiers d'espace",
+  get_cloud_files: 'Cloud élève',
+  get_message_contacts: 'Contacts messagerie',
+  send_message: 'Message envoyé',
+  update_message_state: 'Messages mis à jour',
+  create_cloud_folder: 'Dossier cloud créé',
+  upload_cloud_file: 'Fichier cloud téléversé',
+  get_qcms: 'QCM',
+  get_qcm_questions: 'Questions de QCM',
+  start_qcm: 'QCM démarré',
+  answer_qcm_question: 'Réponse de QCM',
+  finish_qcm: 'QCM terminé',
 };
 
 /** What the journal says someone did. */
@@ -40,6 +51,17 @@ const TOOL_ACTIONS: Record<string, string> = {
   read_message: 'a lu un message',
   get_workspaces: 'a consulté ses espaces de travail',
   get_workspace_files: "a ouvert un espace de travail",
+  get_cloud_files: 'a consulté son cloud',
+  get_message_contacts: 'a consulté ses contacts de messagerie',
+  send_message: 'a envoyé un message',
+  update_message_state: 'a modifié des messages',
+  create_cloud_folder: 'a créé un dossier cloud',
+  upload_cloud_file: 'a téléversé un fichier cloud',
+  get_qcms: 'a consulté ses QCM',
+  get_qcm_questions: 'a lu un QCM',
+  start_qcm: 'a démarré un QCM',
+  answer_qcm_question: 'a répondu à un QCM',
+  finish_qcm: 'a terminé un QCM',
 };
 
 const toolLabel = (tool: string | undefined) => (tool ? (TOOL_LABELS[tool] ?? tool) : 'outil inconnu');

@@ -212,6 +212,22 @@ export function withAutoRefresh(
     getWorkspaces: (session) => withRetry(session, (s) => client.getWorkspaces(s)),
     getWorkspaceFiles: (session, workspaceId, folder) =>
       withRetry(session, (s) => client.getWorkspaceFiles(s, workspaceId, folder)),
+    getCloudFiles: (session, folder) => withRetry(session, (s) => client.getCloudFiles(s, folder)),
+    getMessageContacts: (session, kind) => withRetry(session, (s) => client.getMessageContacts(s, kind)),
+    sendMessage: (session, input) => withRetry(session, (s) => client.sendMessage(s, input)),
+    updateMessageState: (session, messageIds, action, schoolYear) =>
+      withRetry(session, (s) => client.updateMessageState(s, messageIds, action, schoolYear)),
+    createCloudFolder: (session, name, folder) => withRetry(session, (s) => client.createCloudFolder(s, name, folder)),
+    uploadCloudFile: (session, file, folder) => withRetry(session, (s) => client.uploadCloudFile(s, file, folder)),
+    getQcms: (session) => withRetry(session, (s) => client.getQcms(s)),
+    getQcmQuestions: (session, qcmId, associationId, schoolYear) =>
+      withRetry(session, (s) => client.getQcmQuestions(s, qcmId, associationId, schoolYear)),
+    startQcm: (session, qcmId, associationId, participantId) =>
+      withRetry(session, (s) => client.startQcm(s, qcmId, associationId, participantId)),
+    answerQcmQuestion: (session, qcmId, associationId, participantId, answer) =>
+      withRetry(session, (s) => client.answerQcmQuestion(s, qcmId, associationId, participantId, answer)),
+    finishQcm: (session, qcmId, associationId, participantId) =>
+      withRetry(session, (s) => client.finishQcm(s, qcmId, associationId, participantId)),
     // getAuthStatus never touches the network (Task 6's adapter only reads
     // local session fields for it), so it can never throw a retriable error.
     // Wrapping it in withRetry would only add a pointless proactive-refresh

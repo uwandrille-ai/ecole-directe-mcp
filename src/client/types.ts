@@ -239,6 +239,56 @@ export interface MessageDetail extends MessageSummary {
   attachments: Array<{ id: string; filename: string; type: string }>;
 }
 
+export type MessageContactKind = 'professeurs' | 'personnels' | 'entreprises';
+
+export interface MessageContact {
+  /** Pass as `id` in a `send_message` recipient, with `type`. */
+  id: number;
+  /** `P` teacher, `A` staff, `E` student — École Directe's recipient type. */
+  type: string;
+  lastName: string;
+  firstName: string;
+  civility: string;
+  function: string;
+  messagingActive: boolean;
+}
+
+export interface MessageRecipientInput {
+  id: number;
+  type: string;
+  lastName?: string;
+  firstName?: string;
+  civility?: string;
+  /** `to` (default), `cc` or `cci`. */
+  toCcCci?: 'to' | 'cc' | 'cci';
+}
+
+export interface SendMessageInput {
+  subject: string;
+  body: string;
+  recipients?: MessageRecipientInput[];
+  /** When set, reply to this message (`responseId` on the wire). */
+  replyToMessageId?: string;
+  /** Save to Brouillons instead of sending. */
+  draft?: boolean;
+  schoolYear?: string;
+}
+
+export interface SendMessageResult {
+  id: number | null;
+  draft: boolean;
+}
+
+export type MessageStateAction = 'mark_read' | 'mark_unread' | 'archive' | 'unarchive' | 'delete';
+
+export interface CloudNodeResult {
+  type: string;
+  name: string;
+  id: string;
+  date: string | null;
+  sizeBytes: number;
+}
+
 export interface Workspace {
   /** Pass as `workspaceId` to get_workspace_files and download_document. */
   id: number;
@@ -271,6 +321,66 @@ export type WorkspaceEntry =
       date: string | null;
       sizeBytes: number;
     };
+
+export type QcmStatus = 'not_started' | 'in_progress' | 'finished';
+
+export interface QcmSummary {
+  /** Pass as `qcmId` to get_qcm_questions. */
+  qcmId: number;
+  /** Pass as `associationId` to get_qcm_questions. */
+  associationId: number;
+  title: string;
+  /** École Directe's `debute`: set when the student pressed start. */
+  startedAt: string | null;
+  /** École Directe's `fini`: set when the student submitted. */
+  finishedAt: string | null;
+  status: QcmStatus;
+}
+
+export interface QcmQuestion {
+  id: number;
+  position: number;
+  /** "radio" (one answer), "checkbox" (several), "textholes" (fill in the blanks)... */
+  type: string;
+  question: string;
+  statement: string | null;
+  choices: Array<{ id: number; text: string }>;
+}
+
+export interface QcmDetail {
+  qcmId: number;
+  associationId: number;
+  title: string;
+  schoolYear: string;
+  introduction: string | null;
+  conclusion: string | null;
+  available: boolean | null;
+  participant: {
+    id: number | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+    status: QcmStatus;
+    canSeeSolutions: boolean | null;
+  } | null;
+  questions: QcmQuestion[];
+  /** Answers already saved by the student, if any. */
+  answers: Array<{ responseId: number | null; questionId: number | null; choices: unknown; answeredAt: string | null }>;
+  solutionsIncluded: boolean;
+}
+
+export interface QcmAnswerInput {
+  responseId: number;
+  questionId: number;
+  choiceId?: number | null;
+  choiceIds?: number[];
+  textHoles?: Record<string, string[]>;
+}
+
+export interface QcmAnswerResult {
+  answeredAt: string | null;
+  result: string | null;
+  points: number | null;
+}
 
 export interface DownloadResult {
   path: string;
@@ -315,5 +425,31 @@ export interface EcoleDirecteClient {
   ): Promise<DownloadResult>;
   getWorkspaces(session: Session): Promise<Workspace[]>;
   getWorkspaceFiles(session: Session, workspaceId: number, folder?: string): Promise<WorkspaceEntry[]>;
+  getCloudFiles(session: Session, folder?: string): Promise<WorkspaceEntry[]>;
+  getMessageContacts(session: Session, kind: MessageContactKind): Promise<MessageContact[]>;
+  sendMessage(session: Session, input: SendMessageInput): Promise<SendMessageResult>;
+  updateMessageState(
+    session: Session,
+    messageIds: string[],
+    action: MessageStateAction,
+    schoolYear?: string,
+  ): Promise<void>;
+  createCloudFolder(session: Session, name: string, folder?: string): Promise<CloudNodeResult>;
+  uploadCloudFile(
+    session: Session,
+    file: { filename: string; bytes: Uint8Array; mimeType?: string },
+    folder?: string,
+  ): Promise<CloudNodeResult>;
+  getQcms(session: Session): Promise<QcmSummary[]>;
+  getQcmQuestions(session: Session, qcmId: number, associationId: number, schoolYear?: string): Promise<QcmDetail>;
+  startQcm(session: Session, qcmId: number, associationId: number, participantId: number): Promise<{ startedAt: string | null }>;
+  answerQcmQuestion(
+    session: Session,
+    qcmId: number,
+    associationId: number,
+    participantId: number,
+    answer: QcmAnswerInput,
+  ): Promise<QcmAnswerResult>;
+  finishQcm(session: Session, qcmId: number, associationId: number, participantId: number): Promise<{ finishedAt: string | null }>;
   getAuthStatus(session: Session | null): Promise<AuthStatus>;
 }

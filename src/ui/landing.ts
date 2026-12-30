@@ -30,7 +30,7 @@ export function renderLanding({ mcpUrl, readOnly }: LandingOptions): string {
   const url = escapeHtml(mcpUrl);
   const homework = readOnly
     ? 'Ce qui est à faire pour demain, la semaine, et le contenu des séances.'
-    : "Ce qui est à faire pour demain, la semaine, et ton IA peut cocher un devoir comme fait.";
+    : "Ce qui est à faire pour demain, la semaine, et ton IA peut cocher un devoir, envoyer un message ou rendre un QCM — seulement si tu le demandes.";
 
   return page({
     title: 'Branche ton IA à École Directe',

@@ -18,6 +18,12 @@ import { registerDownloadDocument } from './tools/downloadDocument.js';
 import { registerGetMessages } from './tools/getMessages.js';
 import { registerReadMessage } from './tools/readMessage.js';
 import { registerGetWorkspaceFiles, registerGetWorkspaces } from './tools/getWorkspaces.js';
+import { registerGetQcmQuestions, registerGetQcms } from './tools/getQcms.js';
+import { registerAnswerQcmQuestion, registerFinishQcm, registerStartQcm } from './tools/qcmActions.js';
+import { registerGetMessageContacts } from './tools/getMessageContacts.js';
+import { registerSendMessage } from './tools/sendMessage.js';
+import { registerUpdateMessageState } from './tools/updateMessageState.js';
+import { registerCreateCloudFolder, registerGetCloudFiles, registerUploadCloudFile } from './tools/cloudTools.js';
 
 export interface ToolContext {
   client: EcoleDirecteClient;
@@ -71,7 +77,18 @@ export function buildServer(context: ToolContext): McpServer {
   registerDownloadDocument(server, context);
   registerGetMessages(server, context);
   registerReadMessage(server, context);
+  registerGetMessageContacts(server, context);
+  registerSendMessage(server, context);
+  registerUpdateMessageState(server, context);
   registerGetWorkspaces(server, context);
   registerGetWorkspaceFiles(server, context);
+  registerGetCloudFiles(server, context);
+  registerCreateCloudFolder(server, context);
+  registerUploadCloudFile(server, context);
+  registerGetQcms(server, context);
+  registerGetQcmQuestions(server, context);
+  registerStartQcm(server, context);
+  registerAnswerQcmQuestion(server, context);
+  registerFinishQcm(server, context);
   return server;
 }
