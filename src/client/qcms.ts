@@ -39,7 +39,7 @@ import { decodeMaybeBase64 } from './base64.js';
 import { post } from './edHttp.js';
 import { PossiblyExpiredSessionError } from './errors.js';
 import { stripHtml } from './mappers.js';
-import type { QcmDetail, QcmQuestion, QcmSummary, Session } from './types.js';
+import type { QcmAudio, QcmDetail, QcmImage, QcmQuestion, QcmSummary, Session } from './types.js';
 
 const EMPTY = { emptyCodes: [210] };
 
@@ -63,6 +63,8 @@ interface RawQcmQuestion {
   id: number;
   question?: string;
   enonce?: string;
+  titreSon?: string;
+  srcSon?: string;
   typeQ?: string;
   ordre?: number;
   propositions?: RawQcmProposition[];
@@ -89,6 +91,42 @@ interface RawQcmDetail {
 
 function text(value: string | undefined): string {
   return stripHtml(decodeMaybeBase64(value));
+}
+
+const IMG_TAG = /<img\b([^>]*)\/?>/gi;
+const ATTR = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+
+/**
+ * Pulls `<img>` sources out of decoded QCM HTML before `stripHtml` drops the
+ * tags. Keeps `https://` / relative URLs and inline `data:image/...` URIs,
+ * plus `alt` when the tag has one.
+ */
+export function extractHtmlImages(html: string): QcmImage[] {
+  const images: QcmImage[] = [];
+  for (const match of html.matchAll(IMG_TAG)) {
+    let src = '';
+    let alt: string | null = null;
+    for (const attr of (match[1] ?? '').matchAll(ATTR)) {
+      const name = attr[1].toLowerCase();
+      const value = stripHtml(attr[2] ?? attr[3] ?? attr[4] ?? '');
+      if (name === 'src') src = value;
+      if (name === 'alt') alt = value || null;
+    }
+    if (src) images.push({ src, alt });
+  }
+  return images;
+}
+
+function richText(value: string | undefined): { text: string; images: QcmImage[] } {
+  const html = decodeMaybeBase64(value);
+  return { text: stripHtml(html), images: extractHtmlImages(html) };
+}
+
+function mapAudio(title: string | undefined, src: string | undefined): QcmAudio | null {
+  const mappedTitle = decodeMaybeBase64(title).trim();
+  const mappedSrc = decodeMaybeBase64(src).trim();
+  if (!mappedTitle && !mappedSrc) return null;
+  return { title: mappedTitle, src: mappedSrc };
 }
 
 function dateOrNull(value: unknown): string | null {
@@ -136,26 +174,38 @@ export async function fetchQcms(session: Session): Promise<QcmSummary[]> {
 }
 
 function mapQuestion(q: RawQcmQuestion, index: number): QcmQuestion {
+  const question = richText(q.question);
+  const statement = richText(q.enonce);
   return {
     id: q.id,
     position: typeof q.ordre === 'number' ? q.ordre : index + 1,
     type: q.typeQ ?? '',
-    question: text(q.question),
-    statement: text(q.enonce) || null,
-    choices: (q.propositions ?? []).map((p) => ({ id: p.id, text: text(p.enonce) })),
+    question: question.text,
+    questionImages: question.images,
+    statement: statement.text || null,
+    statementImages: statement.images,
+    choices: (q.propositions ?? []).map((p) => {
+      const choice = richText(p.enonce);
+      return { id: p.id, text: choice.text, images: choice.images };
+    }),
+    audio: mapAudio(q.titreSon, q.srcSon),
   };
 }
 
 export function mapQcmDetail(data: RawQcmDetail, qcmId: number, associationId: number, schoolYear: string): QcmDetail {
   const startedAt = dateOrNull(data.participant?.debute);
   const finishedAt = dateOrNull(data.participant?.fini);
+  const introduction = richText(data.qcm?.introduction);
+  const conclusion = richText(data.qcm?.conclusion);
   return {
     qcmId: data.qcm?.id ?? qcmId,
     associationId: data.association?.id ?? associationId,
     title: (data.qcm?.titre ?? '').trim(),
     schoolYear,
-    introduction: text(data.qcm?.introduction) || null,
-    conclusion: text(data.qcm?.conclusion) || null,
+    introduction: introduction.text || null,
+    introductionImages: introduction.images,
+    conclusion: conclusion.text || null,
+    conclusionImages: conclusion.images,
     available: data.association?.disponible ?? null,
     participant: data.participant
       ? {

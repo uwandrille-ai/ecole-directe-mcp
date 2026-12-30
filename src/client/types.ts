@@ -337,14 +337,31 @@ export interface QcmSummary {
   status: QcmStatus;
 }
 
+export interface QcmImage {
+  /** `https://` or relative URL, or an inline `data:image/...;base64,...` URI. */
+  src: string;
+  alt: string | null;
+}
+
+export interface QcmAudio {
+  title: string;
+  src: string;
+}
+
 export interface QcmQuestion {
   id: number;
   position: number;
   /** "radio" (one answer), "checkbox" (several), "textholes" (fill in the blanks)... */
   type: string;
   question: string;
+  /** Images embedded in the decoded HTML of `question`, extracted before stripping tags. */
+  questionImages: QcmImage[];
   statement: string | null;
-  choices: Array<{ id: number; text: string }>;
+  /** Images embedded in the decoded HTML of the statement (`enonce`). */
+  statementImages: QcmImage[];
+  choices: Array<{ id: number; text: string; images: QcmImage[] }>;
+  /** Present when École Directe sends a non-empty `titreSon` or `srcSon`. */
+  audio: QcmAudio | null;
 }
 
 export interface QcmDetail {
@@ -353,7 +370,9 @@ export interface QcmDetail {
   title: string;
   schoolYear: string;
   introduction: string | null;
+  introductionImages: QcmImage[];
   conclusion: string | null;
+  conclusionImages: QcmImage[];
   available: boolean | null;
   participant: {
     id: number | null;

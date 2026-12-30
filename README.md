@@ -50,7 +50,7 @@ explicite au lieu de faire tomber le serveur.
 | `create_cloud_folder` | Créer un dossier dans le cloud élève (**écriture**) |
 | `upload_cloud_file` | Téléverser un fichier dans le cloud élève (**écriture**) |
 | `get_qcms` | Liste des QCM et leur état (`not_started`, `in_progress`, `finished`) |
-| `get_qcm_questions` | Questions et choix d'un QCM, sans le démarrer |
+| `get_qcm_questions` | Questions et choix d'un QCM, sans le démarrer ; images (`questionImages`, `statementImages`, `choices[].images`, `introductionImages`, `conclusionImages`) et audio (`audio`) conservés à part du texte |
 | `start_qcm` | Démarrer un QCM (**écriture**, visible par le professeur) |
 | `answer_qcm_question` | Enregistrer une réponse de QCM (**écriture**) |
 | `finish_qcm` | Rendre un QCM (**écriture**) |
@@ -61,6 +61,12 @@ liste renvoie `content: ""` pour chaque message, les corps n'existent que
 sur l'endpoint par message. Les pièces jointes se récupèrent avec
 `download_document` en passant `fileType` = `PIECE_JOINTE`.
 `get_message_contacts` fournit l'`id` et le `type` à passer à `send_message`.
+
+`get_qcm_questions` retire le HTML des textes, mais ne jette plus les médias :
+chaque champ texte a un tableau `images` (`src` + `alt`) pour les `<img>` en
+URL ou en `data:image/...;base64,...`, et chaque question a `audio` quand
+`titreSon` / `srcSon` sont renseignés. Ces médias restent dans le JSON de
+l'outil, plus fiable pour un appelant qu'un bloc MCP `image` isolé.
 
 ### Écritures et mode lecture seule
 

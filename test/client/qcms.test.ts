@@ -5,6 +5,7 @@ import {
   currentSchoolYear,
   encodeQcmChoice,
   finishQcm,
+  extractHtmlImages,
   mapQcmDetail,
   mapQcmList,
   startQcm,
@@ -74,12 +75,70 @@ describe('QCM mapping', () => {
       position: 1,
       type: 'checkbox',
       question: 'Quels sont les effets n\u00e9gatifs ?',
+      questionImages: [],
       statement: '2 r\u00e9ponses attendues',
-      choices: [{ id: 12922, text: 'Les fonds marins' }],
+      statementImages: [],
+      choices: [{ id: 12922, text: 'Les fonds marins', images: [] }],
+      audio: null,
     });
     expect(detail.introduction).toBe('Bonjour');
+    expect(detail.introductionImages).toEqual([]);
+    expect(detail.conclusion).toBeNull();
+    expect(detail.conclusionImages).toEqual([]);
     expect(detail.participant).toEqual({ id: 5904, startedAt: null, finishedAt: null, status: 'not_started', canSeeSolutions: false });
     expect(detail.solutionsIncluded).toBe(false);
+  });
+
+  it('keeps URL and data-URI images, alt text, and question audio after stripping HTML', () => {
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    const detail = mapQcmDetail(
+      {
+        questions: [
+          {
+            id: 1,
+            question: b64(`Observe <img src="https://cdn.example/q.png" alt="Carte &amp; l&#233;gende"> puis r&#233;ponds.`),
+            enonce: b64(`<p>Figure</p><img src='${png}' alt="Schéma">`),
+            titreSon: 'Consigne audio',
+            srcSon: 'https://cdn.example/q.mp3',
+            typeQ: 'radio',
+            propositions: [{ id: 9, enonce: b64('<img src="/media/choice.png"> Choix A') }],
+          },
+        ],
+        qcm: {
+          id: 149,
+          titre: 'T',
+          introduction: b64('<p>Intro</p><img src="intro.jpg" alt="Bienvenue">'),
+          conclusion: b64(`<img src="${png}">`),
+        },
+        association: { id: 237, disponible: true },
+        participant: { idParticipant: 1 },
+      },
+      149,
+      237,
+      '2026-2027',
+    );
+
+    expect(detail.questions[0].question).toBe('Observe puis réponds.');
+    expect(detail.questions[0].questionImages).toEqual([{ src: 'https://cdn.example/q.png', alt: 'Carte & légende' }]);
+    expect(detail.questions[0].statement).toBe('Figure');
+    expect(detail.questions[0].statementImages).toEqual([{ src: png, alt: 'Schéma' }]);
+    expect(detail.questions[0].choices[0]).toEqual({
+      id: 9,
+      text: 'Choix A',
+      images: [{ src: '/media/choice.png', alt: null }],
+    });
+    expect(detail.questions[0].audio).toEqual({ title: 'Consigne audio', src: 'https://cdn.example/q.mp3' });
+    expect(detail.introduction).toBe('Intro');
+    expect(detail.introductionImages).toEqual([{ src: 'intro.jpg', alt: 'Bienvenue' }]);
+    expect(detail.conclusion).toBeNull();
+    expect(detail.conclusionImages).toEqual([{ src: png, alt: null }]);
+  });
+
+  it('extracts images from raw HTML without dropping data URIs', () => {
+    expect(extractHtmlImages('<img src="https://cdn.example/a.png" alt="A"><img src="data:image/jpeg;base64,/9j/4AAQ">')).toEqual([
+      { src: 'https://cdn.example/a.png', alt: 'A' },
+      { src: 'data:image/jpeg;base64,/9j/4AAQ', alt: null },
+    ]);
   });
 
   it('computes the school year from September', () => {

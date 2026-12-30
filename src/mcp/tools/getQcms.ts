@@ -30,8 +30,11 @@ export function registerGetQcmQuestions(server: McpServer, context: ToolContext)
       title: "Questions d'un QCM",
       description:
         "Lit les questions et les choix d'un QCM (textes décodés, HTML retiré), avec l'introduction, " +
-        "la conclusion et l'état du participant (`participant.status`). Ne démarre jamais le QCM et " +
-        "n'enregistre aucune réponse. Attention : c'est la même requête que celle envoyée par École " +
+        "la conclusion et l'état du participant (`participant.status`). Les images du HTML " +
+        "(`questionImages`, `statementImages`, `choices[].images`, `introductionImages`, `conclusionImages`) " +
+        "sont conservées à part : URL `https://` ou relative, ou data URI `data:image/...`, avec `alt` si présent. " +
+        "L'audio d'une question est dans `audio: { title, src }` (depuis `titreSon` / `srcSon`), ou `null`. " +
+        "Ne démarre jamais le QCM et n'enregistre aucune réponse. Attention : c'est la même requête que celle envoyée par École " +
         "Directe quand l'élève ouvre la fenêtre du QCM (avant de cliquer sur « commencer ») ; le " +
         "serveur peut donc créer ou renvoyer la participation. Pour un QCM pas encore terminé, " +
         "préférer ne l'appeler que si l'élève l'accepte.",
