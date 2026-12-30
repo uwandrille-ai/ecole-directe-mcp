@@ -240,6 +240,26 @@ export class FakeEcoleDirecteClient implements EcoleDirecteClient {
     return this.record('uploadCloudFile', () => this.cloudNode);
   }
 
+  renameCloudItem(_session: Session, nodeId: string, newName: string): Promise<{ newId: string; newName: string }> {
+    this.lastArgs.renameCloudItem = [nodeId, newName];
+    return this.record('renameCloudItem', () => ({ newId: nodeId, newName }));
+  }
+
+  deleteCloudItems(_session: Session, nodeIds: string[]): Promise<void> {
+    this.lastArgs.deleteCloudItems = [nodeIds];
+    return this.record('deleteCloudItems', () => undefined);
+  }
+
+  copyCloudItems(_session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+    this.lastArgs.copyCloudItems = [nodeIds, destFolder];
+    return this.record('copyCloudItems', () => undefined);
+  }
+
+  moveCloudItems(_session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+    this.lastArgs.moveCloudItems = [nodeIds, destFolder];
+    return this.record('moveCloudItems', () => undefined);
+  }
+
   getQcms(_session: Session): Promise<QcmSummary[]> {
     return this.record('getQcms', () => this.qcms);
   }

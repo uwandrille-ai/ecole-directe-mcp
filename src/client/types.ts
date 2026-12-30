@@ -239,7 +239,7 @@ export interface MessageDetail extends MessageSummary {
   attachments: Array<{ id: string; filename: string; type: string }>;
 }
 
-export type MessageContactKind = 'professeurs' | 'personnels' | 'entreprises';
+export type MessageContactKind = 'professeurs' | 'personnels' | 'entreprises' | 'eleves';
 
 export interface MessageContact {
   /** Pass as `id` in a `send_message` recipient, with `type`. */
@@ -263,6 +263,12 @@ export interface MessageRecipientInput {
   toCcCci?: 'to' | 'cc' | 'cci';
 }
 
+export interface MessageAttachmentInput {
+  filename: string;
+  bytes: Uint8Array;
+  mimeType?: string;
+}
+
 export interface SendMessageInput {
   subject: string;
   body: string;
@@ -272,6 +278,8 @@ export interface SendMessageInput {
   /** Save to Brouillons instead of sending. */
   draft?: boolean;
   schoolYear?: string;
+  /** Local files uploaded to temporary storage, then listed in `message.files`. */
+  attachments?: MessageAttachmentInput[];
 }
 
 export interface SendMessageResult {
@@ -459,6 +467,10 @@ export interface EcoleDirecteClient {
     file: { filename: string; bytes: Uint8Array; mimeType?: string },
     folder?: string,
   ): Promise<CloudNodeResult>;
+  renameCloudItem(session: Session, nodeId: string, newName: string): Promise<{ newId: string; newName: string }>;
+  deleteCloudItems(session: Session, nodeIds: string[]): Promise<void>;
+  copyCloudItems(session: Session, nodeIds: string[], destFolder?: string): Promise<void>;
+  moveCloudItems(session: Session, nodeIds: string[], destFolder?: string): Promise<void>;
   getQcms(session: Session): Promise<QcmSummary[]>;
   getQcmQuestions(session: Session, qcmId: number, associationId: number, schoolYear?: string): Promise<QcmDetail>;
   startQcm(session: Session, qcmId: number, associationId: number, participantId: number): Promise<{ startedAt: string | null }>;

@@ -4,6 +4,11 @@ Serveur MCP open source pour École Directe : lecture (notes, devoirs, emploi
 du temps, messagerie, cloud, QCM…) et écriture (devoirs, messages, cloud
 élève, QCM), avec un mode lecture seule.
 
+Fork de [Mathr81/ecole-directe-mcp](https://github.com/Mathr81/ecole-directe-mcp).
+L'amont ne déclare **aucune licence** (pas de fichier `LICENSE`, pas de champ
+`license` dans `package.json`, GitHub `license: null`). Ce dépôt n'en ajoute
+donc pas.
+
 ## Installation locale (stdio)
 
     npm install
@@ -25,6 +30,82 @@ Le serveur démarre même sans session valide : `get_auth_status` sert
 justement à diagnostiquer ce cas, et les autres outils renvoient une erreur
 explicite au lieu de faire tomber le serveur.
 
+## Configuration MCP (stdio)
+
+Remplace `/chemin/absolu/vers/ecole-directe-mcp` par le clone local. En stdio,
+l'écriture est active par défaut. Pour forcer la lecture seule, ajoute
+`READ_ONLY=true`.
+
+### Cursor
+
+`.cursor/mcp.json` (lecture et écriture) :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+    }
+  }
+}
+```
+
+Lecture seule :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"],
+      "env": { "READ_ONLY": "true" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+`claude_desktop_config.json` (lecture et écriture) :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+    }
+  }
+}
+```
+
+Lecture seule :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"],
+      "env": { "READ_ONLY": "true" }
+    }
+  }
+}
+```
+
+### Client stdio générique
+
+```json
+{
+  "command": "node",
+  "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+}
+```
+
+Lecture seule : même commande, avec `READ_ONLY=true` dans l'environnement du
+processus.
+
 ## Outils exposés
 
 | Outil | Rôle |
@@ -40,8 +121,8 @@ explicite au lieu de faire tomber le serveur.
 | `get_timeline` | Fil d'actualité personnel |
 | `get_messages` | Liste les messages d'un dossier (en-têtes seulement) |
 | `read_message` | Contenu d'un message, HTML retiré, avec ses pièces jointes |
-| `get_message_contacts` | Destinataires autorisés (`professeurs`, `personnels`, `entreprises`) |
-| `send_message` | Envoyer un message ou répondre (**écriture**, visible par les destinataires) |
+| `get_message_contacts` | Destinataires autorisés (`professeurs`, `personnels`, `entreprises`, `eleves`) |
+| `send_message` | Envoyer un message ou répondre, pièces jointes comprises (**écriture**, visible par les destinataires) |
 | `update_message_state` | Marquer lu / non lu, archiver, désarchiver ou supprimer (**écriture**) |
 | `get_documents` | Bulletins, certificats et autres documents, années archivées comprises |
 | `get_workspaces` | Espaces de travail (espaces de classe) visibles par l'élève |
@@ -49,6 +130,10 @@ explicite au lieu de faire tomber le serveur.
 | `get_cloud_files` | Dossiers et fichiers du cloud personnel de l'élève |
 | `create_cloud_folder` | Créer un dossier dans le cloud élève (**écriture**) |
 | `upload_cloud_file` | Téléverser un fichier dans le cloud élève (**écriture**) |
+| `rename_cloud_item` | Renommer un fichier ou dossier du cloud élève (**écriture**) |
+| `delete_cloud_items` | Mettre des éléments du cloud élève à la corbeille (**écriture**) |
+| `copy_cloud_items` | Copier des éléments du cloud élève (**écriture**) |
+| `move_cloud_items` | Déplacer des éléments du cloud élève (**écriture**) |
 | `get_qcms` | Liste des QCM et leur état (`not_started`, `in_progress`, `finished`) |
 | `get_qcm_questions` | Questions et choix d'un QCM, sans le démarrer ; images (`questionImages`, `statementImages`, `choices[].images`, `introductionImages`, `conclusionImages`) et audio (`audio`) conservés à part du texte |
 | `start_qcm` | Démarrer un QCM (**écriture**, visible par le professeur) |
@@ -78,7 +163,8 @@ l'utilisateur l'a demandé.
 
 `READ_ONLY=true` retire **tous** les outils d'écriture de la liste MCP
 (`mark_homework_done`, `send_message`, `update_message_state`,
-`create_cloud_folder`, `upload_cloud_file`, `start_qcm`,
+`create_cloud_folder`, `upload_cloud_file`, `rename_cloud_item`,
+`delete_cloud_items`, `copy_cloud_items`, `move_cloud_items`, `start_qcm`,
 `answer_qcm_question`, `finish_qcm`). Les lectures restent disponibles,
 y compris `get_qcms`, `get_qcm_questions`, `get_message_contacts` et
 `get_cloud_files`. En HTTP, `READ_ONLY` vaut `true` par défaut.
@@ -93,12 +179,16 @@ Ecole Directe Plus) :
   `supprimer` avec `idDossier: -5`)
 - dossier cloud élève : `POST /v3/cloud/E/{id}.awp?verbe=post`
 - téléversement cloud : `POST /v3/televersement.awp?verbe=post&mode=CLOUD&dest=…`
+- pièce jointe de message : `POST /v3/televersement.awp?verbe=post` puis
+  `message.files` (`unc`, `libelle`)
+- contacts élèves : `POST /v3/messagerie/contacts/eleves.awp?verbe=get`
+- renommage cloud : `POST /v3/cloud/E/{id}.awp?verbe=put`
+- copie cloud : `POST /v3/cloud/E/{id}.awp?verbe=copy`
+- suppression cloud : `POST /v3/cloud/E/{id}/visibility.awp?verbe=delete`
 
 Non implémenté, faute de contrat assez sûr : écriture dans le cloud d'un
 **espace de travail** (`/v3/cloud/W/{id}` n'est décrit que comme
-« probablement identique »), suppression / renommage / copie cloud
-(routes et payloads encore marqués TODO selon les docs), annuaire des
-camarades (`contacts/eleves`), pièces jointes à l'envoi d'un message.
+« probablement identique »).
 
 En HTTP, le fichier atterrit sur le serveur, hors de portée du client : le
 chemin ne lui servirait à rien. `download_document` renvoie donc le **texte**
@@ -473,6 +563,11 @@ Le serveur MCP est en lecture **et** écriture. Les écritures (messages,
 cloud élève, QCM, devoirs) restent derrière `READ_ONLY` et ne doivent
 être appelées que sur demande explicite. L'API REST, elle, n'expose encore
 que le cochage des devoirs en écriture.
+
+## Licence
+
+L'amont [Mathr81/ecole-directe-mcp](https://github.com/Mathr81/ecole-directe-mcp)
+ne déclare aucune licence. Aucun fichier `LICENSE` n'est ajouté ici.
 
 ## Développement
 

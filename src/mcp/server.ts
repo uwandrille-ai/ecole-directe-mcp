@@ -23,7 +23,15 @@ import { registerAnswerQcmQuestion, registerFinishQcm, registerStartQcm } from '
 import { registerGetMessageContacts } from './tools/getMessageContacts.js';
 import { registerSendMessage } from './tools/sendMessage.js';
 import { registerUpdateMessageState } from './tools/updateMessageState.js';
-import { registerCreateCloudFolder, registerGetCloudFiles, registerUploadCloudFile } from './tools/cloudTools.js';
+import {
+  registerCopyCloudItems,
+  registerCreateCloudFolder,
+  registerDeleteCloudItems,
+  registerGetCloudFiles,
+  registerMoveCloudItems,
+  registerRenameCloudItem,
+  registerUploadCloudFile,
+} from './tools/cloudTools.js';
 
 export interface ToolContext {
   client: EcoleDirecteClient;
@@ -85,6 +93,10 @@ export function buildServer(context: ToolContext): McpServer {
   registerGetCloudFiles(server, context);
   registerCreateCloudFolder(server, context);
   registerUploadCloudFile(server, context);
+  registerRenameCloudItem(server, context);
+  registerDeleteCloudItems(server, context);
+  registerCopyCloudItems(server, context);
+  registerMoveCloudItems(server, context);
   registerGetQcms(server, context);
   registerGetQcmQuestions(server, context);
   registerStartQcm(server, context);

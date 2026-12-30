@@ -14,7 +14,15 @@ import { disciplineLabels, mapClassLife, mapGrades, mapPeriods, mapHomework, map
 import { fetchDocument } from './download.js';
 import { fetchDocuments } from './documents.js';
 import { fetchWorkspaceFiles, fetchWorkspaces } from './workspaces.js';
-import { createCloudFolder, fetchCloudFiles, uploadCloudFile } from './cloud.js';
+import {
+  copyCloudItems,
+  createCloudFolder,
+  deleteCloudItems,
+  fetchCloudFiles,
+  moveCloudItems,
+  renameCloudItem,
+  uploadCloudFile,
+} from './cloud.js';
 import { fetchMessage, fetchMessageContacts, fetchMessages, sendMessage, updateMessageState } from './messaging.js';
 import { answerQcmQuestion, fetchQcmQuestions, fetchQcms, finishQcm, startQcm } from './qcms.js';
 import { computeAverages } from './averages.js';
@@ -213,6 +221,22 @@ export function createEcoleDirecteClient(): EcoleDirecteClient {
 
     async uploadCloudFile(session, file, folder) {
       return wrapCall(() => uploadCloudFile(session, file, folder));
+    },
+
+    async renameCloudItem(session, nodeId, newName) {
+      return wrapCall(() => renameCloudItem(session, nodeId, newName));
+    },
+
+    async deleteCloudItems(session, nodeIds) {
+      return wrapCall(() => deleteCloudItems(session, nodeIds));
+    },
+
+    async copyCloudItems(session, nodeIds, destFolder) {
+      return wrapCall(() => copyCloudItems(session, nodeIds, destFolder));
+    },
+
+    async moveCloudItems(session, nodeIds, destFolder) {
+      return wrapCall(() => moveCloudItems(session, nodeIds, destFolder));
     },
 
     async getQcms(session) {

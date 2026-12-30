@@ -219,6 +219,10 @@ export function withAutoRefresh(
       withRetry(session, (s) => client.updateMessageState(s, messageIds, action, schoolYear)),
     createCloudFolder: (session, name, folder) => withRetry(session, (s) => client.createCloudFolder(s, name, folder)),
     uploadCloudFile: (session, file, folder) => withRetry(session, (s) => client.uploadCloudFile(s, file, folder)),
+    renameCloudItem: (session, nodeId, newName) => withRetry(session, (s) => client.renameCloudItem(s, nodeId, newName)),
+    deleteCloudItems: (session, nodeIds) => withRetry(session, (s) => client.deleteCloudItems(s, nodeIds)),
+    copyCloudItems: (session, nodeIds, destFolder) => withRetry(session, (s) => client.copyCloudItems(s, nodeIds, destFolder)),
+    moveCloudItems: (session, nodeIds, destFolder) => withRetry(session, (s) => client.moveCloudItems(s, nodeIds, destFolder)),
     getQcms: (session) => withRetry(session, (s) => client.getQcms(s)),
     getQcmQuestions: (session, qcmId, associationId, schoolYear) =>
       withRetry(session, (s) => client.getQcmQuestions(s, qcmId, associationId, schoolYear)),

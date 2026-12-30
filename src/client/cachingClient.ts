@@ -112,6 +112,22 @@ export function createCachingClient(
       enqueue(() => client.uploadCloudFile(session, file, folder)).finally(() => {
         invalidatePrefix(`cloudFiles:${session.username}:`);
       }),
+    renameCloudItem: (session, nodeId, newName) =>
+      enqueue(() => client.renameCloudItem(session, nodeId, newName)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    deleteCloudItems: (session, nodeIds) =>
+      enqueue(() => client.deleteCloudItems(session, nodeIds)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    copyCloudItems: (session, nodeIds, destFolder) =>
+      enqueue(() => client.copyCloudItems(session, nodeIds, destFolder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    moveCloudItems: (session, nodeIds, destFolder) =>
+      enqueue(() => client.moveCloudItems(session, nodeIds, destFolder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
     getQcms: (session) => cached(`qcms:${session.username}`, () => client.getQcms(session)),
     // Deliberately not cached: reading a QCM's questions may have a
     // server-side trace, so each call is an explicit, single request.

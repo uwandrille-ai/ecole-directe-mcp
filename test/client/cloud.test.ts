@@ -1,5 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createCloudFolder, fetchCloudFiles, flattenStudentCloud, relativeStudentFolder, uploadCloudFile } from '../../src/client/cloud.js';
+import {
+  copyCloudItems,
+  createCloudFolder,
+  deleteCloudItems,
+  fetchCloudFiles,
+  flattenStudentCloud,
+  moveCloudItems,
+  relativeStudentFolder,
+  renameCloudItem,
+  uploadCloudFile,
+} from '../../src/client/cloud.js';
 import { makeSession } from '../fakes/FakeEcoleDirecteClient.js';
 
 interface Call {
@@ -110,5 +120,61 @@ describe('student cloud writes', () => {
     expect(calls[1].url.searchParams.get('dest')).toBe('\\0750123A\\E\\1234');
     expect(calls[1].body).toBeInstanceOf(FormData);
     expect((calls[1].body as FormData).get('file')).toBeTruthy();
+  });
+
+  it('renames with verbe=put and newLibelle', async () => {
+    const calls = stubJson(
+      { code: 200, data: [root] },
+      { code: 200, data: { newId: '\\0750123A\\E\\1234\\Cours', newLibelle: 'Archives' } },
+    );
+
+    await expect(renameCloudItem(session, '\\0750123A\\E\\1234\\Cours', 'Archives')).resolves.toEqual({
+      newId: '\\0750123A\\E\\1234\\Cours',
+      newName: 'Archives',
+    });
+    expect(calls[1].url.pathname).toBe('/v3/cloud/E/1234.awp');
+    expect(calls[1].url.searchParams.get('verbe')).toBe('put');
+    expect(calls[1].payload).toMatchObject({ newLibelle: 'Archives', node: { id: '\\0750123A\\E\\1234\\Cours' } });
+  });
+
+  it('deletes through visibility.awp verbe=delete', async () => {
+    const calls = stubJson({ code: 200, data: [root] }, { code: 200, data: {} });
+
+    await deleteCloudItems(session, ['\\\\CLOUD09\\cloud\\0750123A\\E\\1234\\Cours\\notes.pdf']);
+
+    expect(calls[1].url.pathname).toBe('/v3/cloud/E/1234/visibility.awp');
+    expect(calls[1].url.searchParams.get('verbe')).toBe('delete');
+    expect((calls[1].payload as { tabNodes: Array<{ id: string }> }).tabNodes[0].id).toBe(
+      '\\\\CLOUD09\\cloud\\0750123A\\E\\1234\\Cours\\notes.pdf',
+    );
+  });
+
+  it('copies with verbe=copy into the destination folder', async () => {
+    const calls = stubJson(
+      { code: 200, data: [root] },
+      { code: 200, data: [root] },
+      { code: 200, data: [root] },
+    );
+
+    await copyCloudItems(session, ['\\\\CLOUD09\\cloud\\0750123A\\E\\1234\\Cours\\notes.pdf'], '\\Cours');
+
+    expect(calls[2].url.searchParams.get('verbe')).toBe('copy');
+    expect(calls[2].payload).toMatchObject({
+      parentNode: { id: '\\0750123A\\E\\1234', type: 'folder' },
+    });
+  });
+
+  it('moves by copying then deleting', async () => {
+    const calls = stubJson(
+      { code: 200, data: [root] },
+      { code: 200, data: [root] },
+      { code: 200, data: [root] },
+      { code: 200, data: [root] },
+      { code: 200, data: {} },
+    );
+
+    await moveCloudItems(session, ['\\\\CLOUD09\\cloud\\0750123A\\E\\1234\\Cours\\notes.pdf']);
+
+    expect(calls.map((call) => call.url.searchParams.get('verbe'))).toEqual(['get', 'get', 'copy', 'get', 'delete']);
   });
 });

@@ -9,14 +9,14 @@ export function registerGetMessageContacts(server: McpServer, context: ToolConte
     {
       title: 'Messagerie — contacts',
       description:
-        "Liste les destinataires autorisés par l'établissement pour la messagerie : professeurs, personnels ou entreprises. " +
-        'Chaque contact a un `id` et un `type` (`P`, `A`…) à passer à `send_message`. Lecture seule. ' +
-        "Les camarades (`eleves`) ne sont pas listés : le contrat de cet annuaire n'est pas documenté de façon assez précise.",
+        "Liste les destinataires autorisés par l'établissement pour la messagerie : professeurs, personnels, entreprises ou élèves. " +
+        'Chaque contact a un `id` et un `type` (`P`, `A`, `E`…) à passer à `send_message`. Lecture seule. ' +
+        "L'annuaire des élèves n'est disponible que si l'établissement autorise `destEleve`.",
       inputSchema: {
         kind: z
-          .enum(['professeurs', 'personnels', 'entreprises'])
+          .enum(['professeurs', 'personnels', 'entreprises', 'eleves'])
           .default('professeurs')
-          .describe('Annuaire à lister'),
+          .describe('Annuaire à lister (`eleves` = camarades)'),
       },
     },
     async ({ kind }) =>

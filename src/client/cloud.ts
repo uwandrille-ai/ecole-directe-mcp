@@ -13,10 +13,18 @@
  *  - upload: `POST /v3/televersement.awp?verbe=post&mode=CLOUD&dest={folder}`
  *    as multipart `file`.
  *
- * Workspace cloud writes (`/v3/cloud/W/{id}`) are only described as "very
- * probably the same" — they are not implemented. Delete / rename / copy stay
- * follow-ups: community docs disagree on the delete route (`cloud/E/{id}` vs
- * `visibility.awp`) and several payloads are marked TODO.
+ * Further student-cloud writes:
+ *  - rename: `POST /v3/cloud/E/{id}.awp?verbe=put` `{ node, newLibelle }`
+ *    (EduWireApps/ecoledirecte-api-docs);
+ *  - copy: `POST /v3/cloud/E/{id}.awp?verbe=copy` `{ parentNode, clipboard }`
+ *    (Scolup/docsdirecte, wrapdirecte);
+ *  - delete: `POST /v3/cloud/E/{id}/visibility.awp?verbe=delete` `{ tabNodes }`
+ *    (Scolup/docsdirecte, wrapdirecte). EduWireApps documents a different
+ *    delete route with TODOs; the visibility route is the one two sources agree on;
+ *  - move: wrapdirecte copies, then deletes.
+ *
+ * Workspace cloud writes (`/v3/cloud/W/{id}`) stay unimplemented: community
+ * docs only say that route is "very probably" the same as the student cloud.
  */
 import { upload, post } from './edHttp.js';
 import { PossiblyExpiredSessionError } from './errors.js';
@@ -132,4 +140,48 @@ export async function uploadCloudFile(
     );
   }
   return mapNode(data);
+}
+
+function walkNodes(root: RawCloudNode): RawCloudNode[] {
+  const nodes: RawCloudNode[] = [root];
+  for (const child of root.children ?? []) nodes.push(...walkNodes(child));
+  return nodes;
+}
+
+async function resolveNodes(session: Session, nodeIds: string[]): Promise<RawCloudNode[]> {
+  const root = await fetchCloudRoot(session);
+  const byId = new Map(walkNodes(root).map((node) => [node.id, node]));
+  return nodeIds.map((id) => byId.get(id) ?? { type: 'file', libelle: id.split('\\').pop() || id, id });
+}
+
+export async function renameCloudItem(
+  session: Session,
+  nodeId: string,
+  newName: string,
+): Promise<{ newId: string; newName: string }> {
+  const [node] = await resolveNodes(session, [nodeId]);
+  const data = (await post(session, `/v3/cloud/E/${session.accountId}.awp?verbe=put`, {
+    node,
+    newLibelle: newName,
+  })) as { newId?: string; newLibelle?: string } | undefined;
+  return { newId: data?.newId ?? nodeId, newName: data?.newLibelle ?? newName };
+}
+
+export async function deleteCloudItems(session: Session, nodeIds: string[]): Promise<void> {
+  const tabNodes = await resolveNodes(session, nodeIds);
+  await post(session, `/v3/cloud/E/${session.accountId}/visibility.awp?verbe=delete`, { tabNodes });
+}
+
+export async function copyCloudItems(session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+  const parent = await fetchCloudRoot(session, destFolder);
+  const clipboard = await resolveNodes(session, nodeIds);
+  await post(session, `/v3/cloud/E/${session.accountId}.awp?verbe=copy`, {
+    parentNode: { id: parent.id, type: 'folder' },
+    clipboard,
+  });
+}
+
+export async function moveCloudItems(session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+  await copyCloudItems(session, nodeIds, destFolder);
+  await deleteCloudItems(session, nodeIds);
 }

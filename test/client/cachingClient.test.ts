@@ -86,8 +86,16 @@ describe('createCachingClient', () => {
     await client.getCloudFiles(session);
     await client.uploadCloudFile(session, { filename: 'a.txt', bytes: new Uint8Array([1]) });
     await client.getCloudFiles(session);
+    await client.renameCloudItem(session, 'id', 'n');
+    await client.getCloudFiles(session);
+    await client.deleteCloudItems(session, ['id']);
+    await client.getCloudFiles(session);
+    await client.copyCloudItems(session, ['id']);
+    await client.getCloudFiles(session);
+    await client.moveCloudItems(session, ['id']);
+    await client.getCloudFiles(session);
 
-    expect(fake.callCounts.getCloudFiles).toBe(3);
+    expect(fake.callCounts.getCloudFiles).toBe(7);
   });
 
   it('invalidates cached QCM lists after startQcm', async () => {

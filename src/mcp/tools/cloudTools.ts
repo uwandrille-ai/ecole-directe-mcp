@@ -88,6 +88,93 @@ export function registerUploadCloudFile(server: McpServer, context: ToolContext)
   );
 }
 
+export function registerRenameCloudItem(server: McpServer, context: ToolContext): void {
+  if (context.config.readOnly) return;
+  server.registerTool(
+    'rename_cloud_item',
+    {
+      title: 'Cloud — renommer',
+      description:
+        WRITE_WARNING +
+        "Renomme un fichier ou un dossier du cloud personnel. `nodeId` est l'`id` / `fileId` renvoyé par `get_cloud_files`.",
+      inputSchema: {
+        nodeId: z.string().min(1).describe('Chemin UNC du nœud (`fileId` ou id de dossier)'),
+        newName: z.string().min(1).describe('Nouveau nom'),
+      },
+    },
+    async ({ nodeId, newName }) =>
+      runTool(context.sessionBox, async (session) => {
+        const result = await context.client.renameCloudItem(session, nodeId, newName);
+        return { content: [{ type: 'text', text: JSON.stringify(result) }] };
+      }),
+  );
+}
+
+export function registerDeleteCloudItems(server: McpServer, context: ToolContext): void {
+  if (context.config.readOnly) return;
+  server.registerTool(
+    'delete_cloud_items',
+    {
+      title: 'Cloud — supprimer',
+      description:
+        WRITE_WARNING +
+        "Envoie des fichiers ou dossiers du cloud personnel à la corbeille (`visibility.awp?verbe=delete`).",
+      inputSchema: {
+        nodeIds: z.array(z.string().min(1)).min(1).describe('Chemins UNC des nœuds à supprimer'),
+      },
+    },
+    async ({ nodeIds }) =>
+      runTool(context.sessionBox, async (session) => {
+        await context.client.deleteCloudItems(session, nodeIds);
+        return { content: [{ type: 'text', text: JSON.stringify({ nodeIds, ok: true }) }] };
+      }),
+  );
+}
+
+export function registerCopyCloudItems(server: McpServer, context: ToolContext): void {
+  if (context.config.readOnly) return;
+  server.registerTool(
+    'copy_cloud_items',
+    {
+      title: 'Cloud — copier',
+      description:
+        WRITE_WARNING +
+        "Copie des nœuds du cloud personnel vers `destFolder` (racine si omis).",
+      inputSchema: {
+        nodeIds: z.array(z.string().min(1)).min(1),
+        destFolder: z.string().optional().describe('Dossier de destination relatif. Par défaut, la racine.'),
+      },
+    },
+    async ({ nodeIds, destFolder }) =>
+      runTool(context.sessionBox, async (session) => {
+        await context.client.copyCloudItems(session, nodeIds, destFolder);
+        return { content: [{ type: 'text', text: JSON.stringify({ nodeIds, destFolder: destFolder ?? '', ok: true }) }] };
+      }),
+  );
+}
+
+export function registerMoveCloudItems(server: McpServer, context: ToolContext): void {
+  if (context.config.readOnly) return;
+  server.registerTool(
+    'move_cloud_items',
+    {
+      title: 'Cloud — déplacer',
+      description:
+        WRITE_WARNING +
+        "Déplace des nœuds du cloud personnel : copie vers `destFolder`, puis suppression de l'original.",
+      inputSchema: {
+        nodeIds: z.array(z.string().min(1)).min(1),
+        destFolder: z.string().optional().describe('Dossier de destination relatif. Par défaut, la racine.'),
+      },
+    },
+    async ({ nodeIds, destFolder }) =>
+      runTool(context.sessionBox, async (session) => {
+        await context.client.moveCloudItems(session, nodeIds, destFolder);
+        return { content: [{ type: 'text', text: JSON.stringify({ nodeIds, destFolder: destFolder ?? '', ok: true }) }] };
+      }),
+  );
+}
+
 async function resolveUpload(
   filename: string | undefined,
   contentBase64: string | undefined,

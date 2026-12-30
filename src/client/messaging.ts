@@ -20,6 +20,12 @@
  * and Ecole Directe Plus:
  *
  *  - contacts: `POST /v3/messagerie/contacts/{professeurs|personnels|entreprises}.awp?verbe=get`
+ *  - contacts: `POST /v3/messagerie/contacts/eleves.awp?verbe=get` lists
+ *    students (informatique-lycee-sainte-famille/sac, same `data.contacts`
+ *    shape as the other directories)
+ *  - attachments: `POST /v3/televersement.awp?verbe=post` multipart `file`
+ *    returns `{ unc, libelle }` (EduWireApps docs, ecoledirecte-cli); that
+ *    descriptor goes into `message.files` (Scolup `docs/messages/envoi.md`)
  *  - send / reply: `POST /v3/eleves/{id}/messages.awp?verbe=post` with
  *    `{ message: { subject, content (HTML in base64), groupesDestinataires,
  *    files, transfertFiles, from, brouillon, responseId? }, anneeMessages }`
@@ -28,9 +34,10 @@
  *    `archiver` / `desarchiver` / `supprimer` (`idDossier: -5` for delete)
  */
 import { PossiblyExpiredSessionError } from './errors.js';
-import { post } from './edHttp.js';
+import { post, upload } from './edHttp.js';
 import { decodeMaybeBase64 } from './base64.js';
 import { stripHtml } from './mappers.js';
+import type { RawAccount } from './edRaw.js';
 import { currentSchoolYear } from './qcms.js';
 import type {
   MessageContact,
@@ -188,6 +195,10 @@ export function mapContact(raw: RawContact): MessageContact {
 export async function fetchMessageContacts(session: Session, kind: MessageContactKind): Promise<MessageContact[]> {
   const query = new URLSearchParams({ verbe: 'get', nom: '' });
   if (kind === 'professeurs') query.set('idEleve', session.accountId);
+  if (kind === 'eleves') {
+    const classId = (session.accounts[0] as RawAccount | undefined)?.profile?.classe?.id;
+    if (classId) query.set('idClasse', String(classId));
+  }
   const data = (await post(session, `/v3/messagerie/contacts/${kind}.awp?${query}`, {})) as
     | { contacts?: RawContact[] }
     | undefined;
@@ -280,11 +291,15 @@ export async function sendMessage(session: Session, input: SendMessageInput): Pr
   if (!subject.trim()) {
     throw new Error("L'objet du message est vide.");
   }
+  const files = [];
+  for (const attachment of input.attachments ?? []) {
+    files.push(await uploadMessageAttachment(session, attachment));
+  }
   const message: Record<string, unknown> = {
     subject,
     content: encodeMessageContent(input.body),
     groupesDestinataires: groupRecipients(recipients),
-    files: [],
+    files,
     transfertFiles: [],
     read: true,
     from: { role: session.accountKind, id: Number(session.accountId), read: true },
@@ -323,4 +338,20 @@ export async function updateMessageState(
   };
   if (action === 'delete') payload.idDossier = -5;
   await post(session, `/v3/eleves/${session.accountId}/messages.awp?verbe=put`, payload);
+}
+
+async function uploadMessageAttachment(
+  session: Session,
+  attachment: { filename: string; bytes: Uint8Array; mimeType?: string },
+): Promise<Record<string, unknown>> {
+  const data = (await upload(session, '/v3/televersement.awp?verbe=post', attachment)) as
+    | { unc?: string; libelle?: string }
+    | undefined;
+  if (!data?.unc) {
+    throw new PossiblyExpiredSessionError(
+      `École Directe n'a pas confirmé le téléversement de « ${attachment.filename} » — session probablement expirée.`,
+    );
+  }
+  const libelle = data.libelle || attachment.filename;
+  return { id: '0', libelle, displayText: libelle, unc: data.unc };
 }

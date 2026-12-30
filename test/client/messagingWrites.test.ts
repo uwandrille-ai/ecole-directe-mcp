@@ -41,6 +41,23 @@ describe('encodeMessageContent', () => {
 });
 
 describe('fetchMessageContacts', () => {
+  it('lists classmates from contacts/eleves', async () => {
+    const calls = stub({
+      code: 200,
+      data: { contacts: [{ id: 88, type: 'E', nom: 'DURAND', prenom: 'Lea', civilite: '', messagerieActive: true }] },
+    });
+
+    const contacts = await fetchMessageContacts(
+      makeSession({ accountId: '5618', accounts: [{ id: 5618, profile: { classe: { id: 17, libelle: 'TG3' } } }] }),
+      'eleves',
+    );
+
+    expect(calls[0].url.pathname).toBe('/v3/messagerie/contacts/eleves.awp');
+    expect(calls[0].url.searchParams.get('verbe')).toBe('get');
+    expect(calls[0].url.searchParams.get('idClasse')).toBe('17');
+    expect(contacts[0]).toMatchObject({ id: 88, type: 'E', lastName: 'DURAND', firstName: 'Lea' });
+  });
+
   it('asks the documented contacts endpoint and maps id/type', async () => {
     const calls = stub({
       code: 200,
@@ -116,6 +133,41 @@ describe('sendMessage', () => {
     expect(payload.message.responseId).toBe(4242);
     expect(payload.message.subject).toBe('Re: Réunion');
     expect(payload.message.groupesDestinataires[0].destinataires[0]).toMatchObject({ id: 152, type: 'A' });
+  });
+
+  it('uploads attachments to temporary storage then lists them in message.files', async () => {
+    const calls: Array<{ url: URL; payload: unknown; body: RequestInit['body'] }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL, init: RequestInit) => {
+        let payload: unknown = null;
+        if (typeof init.body === 'string') {
+          const data = new URLSearchParams(init.body).get('data');
+          payload = data ? JSON.parse(data) : null;
+        }
+        calls.push({ url, payload, body: init.body });
+        if (url.pathname === '/v3/televersement.awp') {
+          return new Response(JSON.stringify({ code: 200, data: { unc: '\\\\STOCK-TMP\\tmp\\devoir.pdf', libelle: 'devoir.pdf' } }));
+        }
+        return new Response(JSON.stringify({ code: 200, data: { id: 77 } }));
+      }),
+    );
+
+    await sendMessage(session, {
+      subject: 'Devoir',
+      body: 'Ci-joint',
+      recipients: [{ id: 231, type: 'P' }],
+      attachments: [{ filename: 'devoir.pdf', bytes: new TextEncoder().encode('%PDF') }],
+    });
+
+    expect(calls[0].url.pathname).toBe('/v3/televersement.awp');
+    expect(calls[0].url.searchParams.get('verbe')).toBe('post');
+    expect(calls[0].url.searchParams.get('mode')).toBeNull();
+    expect(calls[0].body).toBeInstanceOf(FormData);
+    expect(calls[1].url.searchParams.get('verbe')).toBe('post');
+    expect((calls[1].payload as { message: { files: unknown } }).message.files).toEqual([
+      { id: '0', libelle: 'devoir.pdf', displayText: 'devoir.pdf', unc: '\\\\STOCK-TMP\\tmp\\devoir.pdf' },
+    ]);
   });
 
   it('saves a draft without sending', async () => {
