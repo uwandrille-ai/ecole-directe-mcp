@@ -17,7 +17,17 @@ import type {
   TimetableSlot,
   TwoFactorChallenge,
   Workspace,
+  QcmSummary,
+  QcmDetail,
+  QcmAnswerInput,
+  QcmAnswerResult,
   WorkspaceEntry,
+  MessageContact,
+  MessageContactKind,
+  SendMessageInput,
+  SendMessageResult,
+  MessageStateAction,
+  CloudNodeResult,
 } from '../../src/client/types.js';
 
 export function makeSession(overrides: Partial<Session> = {}): Session {
@@ -68,7 +78,16 @@ export class FakeEcoleDirecteClient implements EcoleDirecteClient {
     attachments: [],
   };
   workspaces: Workspace[] = [];
+  qcms: QcmSummary[] = [];
+  qcmDetail: QcmDetail | null = null;
+  qcmStart: { startedAt: string | null } = { startedAt: null };
+  qcmAnswer: QcmAnswerResult = { answeredAt: null, result: null, points: null };
+  qcmFinish: { finishedAt: string | null } = { finishedAt: null };
   workspaceEntries: WorkspaceEntry[] = [];
+  cloudEntries: WorkspaceEntry[] = [];
+  contacts: MessageContact[] = [];
+  sendResult: SendMessageResult = { id: 1, draft: false };
+  cloudNode: CloudNodeResult = { type: 'folder', name: '', id: '', date: null, sizeBytes: 0 };
   downloadResult: DownloadResult = { path: '', filename: '', mimeType: '', sizeBytes: 0 };
   callDelayMs = 0;
 
@@ -180,6 +199,95 @@ export class FakeEcoleDirecteClient implements EcoleDirecteClient {
   getWorkspaceFiles(_session: Session, workspaceId: number, folder?: string): Promise<WorkspaceEntry[]> {
     this.lastArgs.getWorkspaceFiles = [workspaceId, folder];
     return this.record('getWorkspaceFiles', () => this.workspaceEntries);
+  }
+
+  getCloudFiles(_session: Session, folder?: string): Promise<WorkspaceEntry[]> {
+    this.lastArgs.getCloudFiles = [folder];
+    return this.record('getCloudFiles', () => this.cloudEntries);
+  }
+
+  getMessageContacts(_session: Session, kind: MessageContactKind): Promise<MessageContact[]> {
+    this.lastArgs.getMessageContacts = [kind];
+    return this.record('getMessageContacts', () => this.contacts);
+  }
+
+  sendMessage(_session: Session, input: SendMessageInput): Promise<SendMessageResult> {
+    this.lastArgs.sendMessage = [input];
+    return this.record('sendMessage', () => this.sendResult);
+  }
+
+  updateMessageState(
+    _session: Session,
+    messageIds: string[],
+    action: MessageStateAction,
+    schoolYear?: string,
+  ): Promise<void> {
+    this.lastArgs.updateMessageState = [messageIds, action, schoolYear];
+    return this.record('updateMessageState', () => undefined);
+  }
+
+  createCloudFolder(_session: Session, name: string, folder?: string): Promise<CloudNodeResult> {
+    this.lastArgs.createCloudFolder = [name, folder];
+    return this.record('createCloudFolder', () => this.cloudNode);
+  }
+
+  uploadCloudFile(
+    _session: Session,
+    file: { filename: string; bytes: Uint8Array; mimeType?: string },
+    folder?: string,
+  ): Promise<CloudNodeResult> {
+    this.lastArgs.uploadCloudFile = [file.filename, folder, file.bytes.byteLength];
+    return this.record('uploadCloudFile', () => this.cloudNode);
+  }
+
+  renameCloudItem(_session: Session, nodeId: string, newName: string): Promise<{ newId: string; newName: string }> {
+    this.lastArgs.renameCloudItem = [nodeId, newName];
+    return this.record('renameCloudItem', () => ({ newId: nodeId, newName }));
+  }
+
+  deleteCloudItems(_session: Session, nodeIds: string[]): Promise<void> {
+    this.lastArgs.deleteCloudItems = [nodeIds];
+    return this.record('deleteCloudItems', () => undefined);
+  }
+
+  copyCloudItems(_session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+    this.lastArgs.copyCloudItems = [nodeIds, destFolder];
+    return this.record('copyCloudItems', () => undefined);
+  }
+
+  moveCloudItems(_session: Session, nodeIds: string[], destFolder?: string): Promise<void> {
+    this.lastArgs.moveCloudItems = [nodeIds, destFolder];
+    return this.record('moveCloudItems', () => undefined);
+  }
+
+  getQcms(_session: Session): Promise<QcmSummary[]> {
+    return this.record('getQcms', () => this.qcms);
+  }
+
+  getQcmQuestions(_session: Session, qcmId: number, associationId: number, schoolYear?: string): Promise<QcmDetail> {
+    this.lastArgs.getQcmQuestions = [qcmId, associationId, schoolYear];
+    return this.record('getQcmQuestions', () => this.qcmDetail as QcmDetail);
+  }
+
+  startQcm(_session: Session, qcmId: number, associationId: number, participantId: number): Promise<{ startedAt: string | null }> {
+    this.lastArgs.startQcm = [qcmId, associationId, participantId];
+    return this.record('startQcm', () => this.qcmStart);
+  }
+
+  answerQcmQuestion(
+    _session: Session,
+    qcmId: number,
+    associationId: number,
+    participantId: number,
+    answer: QcmAnswerInput,
+  ): Promise<QcmAnswerResult> {
+    this.lastArgs.answerQcmQuestion = [qcmId, associationId, participantId, answer];
+    return this.record('answerQcmQuestion', () => this.qcmAnswer);
+  }
+
+  finishQcm(_session: Session, qcmId: number, associationId: number, participantId: number): Promise<{ finishedAt: string | null }> {
+    this.lastArgs.finishQcm = [qcmId, associationId, participantId];
+    return this.record('finishQcm', () => this.qcmFinish);
   }
 
   getAuthStatus(session: Session | null): Promise<AuthStatus> {

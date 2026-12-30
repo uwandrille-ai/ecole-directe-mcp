@@ -271,6 +271,19 @@ describe('HTTP transport', () => {
     const names = (body.result?.tools ?? []).map((tool) => tool.name);
 
     expect(names).toContain('get_timetable');
+    expect(names).toContain('get_qcms');
+    expect(names).toContain('get_cloud_files');
     expect(names).not.toContain('mark_homework_done');
+    expect(names).not.toContain('send_message');
+    expect(names).not.toContain('update_message_state');
+    expect(names).not.toContain('create_cloud_folder');
+    expect(names).not.toContain('upload_cloud_file');
+    expect(names).not.toContain('rename_cloud_item');
+    expect(names).not.toContain('delete_cloud_items');
+    expect(names).not.toContain('copy_cloud_items');
+    expect(names).not.toContain('move_cloud_items');
+    expect(names).not.toContain('start_qcm');
+    expect(names).not.toContain('answer_qcm_question');
+    expect(names).not.toContain('finish_qcm');
   });
 });

@@ -9,7 +9,10 @@ export function registerMarkHomeworkDone(server: McpServer, context: ToolContext
     'mark_homework_done',
     {
       title: 'Marquer un devoir',
-      description: 'Marque un devoir comme fait ou non fait.',
+      description:
+        "ATTENTION : cette action modifie un vrai devoir sur le compte École Directe. " +
+        "Ne l'appeler que si l'utilisateur a explicitement demandé de cocher ou décocher ce devoir. " +
+        'Marque un devoir comme fait ou non fait.',
       inputSchema: {
         homeworkId: z.string().describe('Identifiant du devoir'),
         done: z.boolean().default(true),

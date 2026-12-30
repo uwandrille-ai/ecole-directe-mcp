@@ -60,3 +60,40 @@ export async function post(
   }
   return body.data;
 }
+
+/**
+ * Multipart upload (`televersement.awp`). Unlike `post`, the body is a
+ * `FormData` with a `file` field: École Directe ignores Content-Type here,
+ * and fetch must set the multipart boundary itself.
+ */
+export async function upload(
+  session: Session,
+  path: string,
+  file: { filename: string; bytes: Uint8Array; mimeType?: string },
+): Promise<unknown> {
+  const url = new URL(`${BASE_URL}${path}`);
+  url.searchParams.set('v', API_VERSION);
+  const form = new FormData();
+  const blob = new Blob([Buffer.from(file.bytes)], { type: file.mimeType || 'application/octet-stream' });
+  form.append('file', blob, file.filename);
+  const response = await fetch(url, {
+    method: 'POST',
+    body: form,
+    headers: {
+      'User-Agent': USER_AGENT,
+      'X-Token': session.token,
+    },
+    redirect: 'manual',
+  });
+  if (!response.ok) {
+    throw new EcoleDirecteApiError(
+      response.status,
+      `École Directe a répondu ${response.status} ${response.statusText} sur ${path}.`,
+    );
+  }
+  const body = (await response.json()) as Envelope;
+  if (body.code !== 200) {
+    throw mapErrorCode(body.code, body.message || `École Directe a renvoyé le code ${body.code}.`);
+  }
+  return body.data;
+}

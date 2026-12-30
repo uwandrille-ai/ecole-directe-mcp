@@ -285,6 +285,93 @@ describe('mark_homework_done tool', () => {
   });
 });
 
+const WRITE_TOOLS = [
+  'mark_homework_done',
+  'send_message',
+  'update_message_state',
+  'create_cloud_folder',
+  'upload_cloud_file',
+  'rename_cloud_item',
+  'delete_cloud_items',
+  'copy_cloud_items',
+  'move_cloud_items',
+  'start_qcm',
+  'answer_qcm_question',
+  'finish_qcm',
+];
+
+describe('write tools and read-only mode', () => {
+  it('registers every write tool when READ_ONLY is false, each warning that it acts on the real account', async () => {
+    const fake = new FakeEcoleDirecteClient();
+    const session = makeSession();
+    const mcpClient = await connect({
+      client: fake,
+      sessionBox: { get: () => session, set: async () => {} },
+      config: loadConfig({ READ_ONLY: 'false' }),
+    });
+
+    const { tools } = await mcpClient.listTools();
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+    for (const name of WRITE_TOOLS) {
+      expect(byName.has(name)).toBe(true);
+      expect(byName.get(name)?.description).toMatch(/ATTENTION/);
+      expect(byName.get(name)?.description).toMatch(/explicitement/);
+    }
+  });
+
+  it('hides every write tool when READ_ONLY is true, and keeps the matching read tools', async () => {
+    const fake = new FakeEcoleDirecteClient();
+    const session = makeSession();
+    const mcpClient = await connect({
+      client: fake,
+      sessionBox: { get: () => session, set: async () => {} },
+      config: loadConfig({ READ_ONLY: 'true' }),
+    });
+
+    const names = (await mcpClient.listTools()).tools.map((tool) => tool.name);
+
+    for (const name of WRITE_TOOLS) expect(names).not.toContain(name);
+    expect(names).toEqual(expect.arrayContaining(['get_messages', 'get_message_contacts', 'get_cloud_files', 'get_qcms', 'get_qcm_questions']));
+  });
+
+  it('send_message forwards recipients and body to the client', async () => {
+    const fake = new FakeEcoleDirecteClient();
+    fake.sendResult = { id: 42, draft: false };
+    const session = makeSession();
+    const mcpClient = await connect({
+      client: fake,
+      sessionBox: { get: () => session, set: async () => {} },
+      config: loadConfig({ READ_ONLY: 'false' }),
+    });
+
+    const result = await mcpClient.callTool({
+      name: 'send_message',
+      arguments: { subject: 'Hello', body: 'Bonjour', recipients: [{ id: 231, type: 'P' }] },
+    });
+
+    expect(JSON.parse(textOf(result as { content: unknown }))).toEqual({ id: 42, draft: false });
+    expect(fake.lastArgs.sendMessage?.[0]).toMatchObject({ subject: 'Hello', body: 'Bonjour' });
+  });
+
+  it('update_message_state forwards ids and action', async () => {
+    const fake = new FakeEcoleDirecteClient();
+    const session = makeSession();
+    const mcpClient = await connect({
+      client: fake,
+      sessionBox: { get: () => session, set: async () => {} },
+      config: loadConfig({ READ_ONLY: 'false' }),
+    });
+
+    await mcpClient.callTool({
+      name: 'update_message_state',
+      arguments: { messageIds: ['12'], action: 'archive' },
+    });
+
+    expect(fake.lastArgs.updateMessageState).toEqual([['12'], 'archive', undefined]);
+  });
+});
+
 describe('download_document tool', () => {
   async function download(fake: FakeEcoleDirecteClient, extra: Partial<ToolContext> = {}) {
     const session = makeSession();

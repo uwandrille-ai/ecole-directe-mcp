@@ -90,6 +90,61 @@ export function createCachingClient(
       cached(`workspaceFiles:${session.username}:${workspaceId}:${folder ?? ''}`, () =>
         client.getWorkspaceFiles(session, workspaceId, folder),
       ),
+    getCloudFiles: (session, folder) =>
+      cached(`cloudFiles:${session.username}:${folder ?? ''}`, () => client.getCloudFiles(session, folder)),
+    getMessageContacts: (session, kind) =>
+      cached(`contacts:${session.username}:${kind}`, () => client.getMessageContacts(session, kind)),
+    sendMessage: (session, input) =>
+      enqueue(() => client.sendMessage(session, input)).finally(() => {
+        invalidatePrefix(`messages:${session.username}:`);
+        invalidatePrefix(`message:${session.username}:`);
+      }),
+    updateMessageState: (session, messageIds, action, schoolYear) =>
+      enqueue(() => client.updateMessageState(session, messageIds, action, schoolYear)).finally(() => {
+        invalidatePrefix(`messages:${session.username}:`);
+        invalidatePrefix(`message:${session.username}:`);
+      }),
+    createCloudFolder: (session, name, folder) =>
+      enqueue(() => client.createCloudFolder(session, name, folder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    uploadCloudFile: (session, file, folder) =>
+      enqueue(() => client.uploadCloudFile(session, file, folder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    renameCloudItem: (session, nodeId, newName) =>
+      enqueue(() => client.renameCloudItem(session, nodeId, newName)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    deleteCloudItems: (session, nodeIds) =>
+      enqueue(() => client.deleteCloudItems(session, nodeIds)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    copyCloudItems: (session, nodeIds, destFolder) =>
+      enqueue(() => client.copyCloudItems(session, nodeIds, destFolder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    moveCloudItems: (session, nodeIds, destFolder) =>
+      enqueue(() => client.moveCloudItems(session, nodeIds, destFolder)).finally(() => {
+        invalidatePrefix(`cloudFiles:${session.username}:`);
+      }),
+    getQcms: (session) => cached(`qcms:${session.username}`, () => client.getQcms(session)),
+    // Deliberately not cached: reading a QCM's questions may have a
+    // server-side trace, so each call is an explicit, single request.
+    getQcmQuestions: (session, qcmId, associationId, schoolYear) =>
+      enqueue(() => client.getQcmQuestions(session, qcmId, associationId, schoolYear)),
+    startQcm: (session, qcmId, associationId, participantId) =>
+      enqueue(() => client.startQcm(session, qcmId, associationId, participantId)).finally(() =>
+        invalidatePrefix('qcms:'),
+      ),
+    answerQcmQuestion: (session, qcmId, associationId, participantId, answer) =>
+      enqueue(() => client.answerQcmQuestion(session, qcmId, associationId, participantId, answer)).finally(() =>
+        invalidatePrefix('qcms:'),
+      ),
+    finishQcm: (session, qcmId, associationId, participantId) =>
+      enqueue(() => client.finishQcm(session, qcmId, associationId, participantId)).finally(() =>
+        invalidatePrefix('qcms:'),
+      ),
     getAuthStatus: (session) => enqueue(() => client.getAuthStatus(session)),
   };
 }

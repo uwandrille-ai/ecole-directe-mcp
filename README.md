@@ -1,7 +1,13 @@
 # ecoledirecte-mcp
 
-Serveur MCP personnel pour École Directe : notes, devoirs, emploi du temps,
-vie scolaire, vie de classe, fil d'actualité, téléchargement de documents.
+Serveur MCP open source pour École Directe : lecture (notes, devoirs, emploi
+du temps, messagerie, cloud, QCM…) et écriture (devoirs, messages, cloud
+élève, QCM), avec un mode lecture seule.
+
+Fork de [Mathr81/ecole-directe-mcp](https://github.com/Mathr81/ecole-directe-mcp).
+L'amont ne déclare **aucune licence** (pas de fichier `LICENSE`, pas de champ
+`license` dans `package.json`, GitHub `license: null`). Ce dépôt n'en ajoute
+donc pas.
 
 ## Installation locale (stdio)
 
@@ -24,6 +30,82 @@ Le serveur démarre même sans session valide : `get_auth_status` sert
 justement à diagnostiquer ce cas, et les autres outils renvoient une erreur
 explicite au lieu de faire tomber le serveur.
 
+## Configuration MCP (stdio)
+
+Remplace `/chemin/absolu/vers/ecole-directe-mcp` par le clone local. En stdio,
+l'écriture est active par défaut. Pour forcer la lecture seule, ajoute
+`READ_ONLY=true`.
+
+### Cursor
+
+`.cursor/mcp.json` (lecture et écriture) :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+    }
+  }
+}
+```
+
+Lecture seule :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"],
+      "env": { "READ_ONLY": "true" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+`claude_desktop_config.json` (lecture et écriture) :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+    }
+  }
+}
+```
+
+Lecture seule :
+
+```json
+{
+  "mcpServers": {
+    "ecoledirecte": {
+      "command": "node",
+      "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"],
+      "env": { "READ_ONLY": "true" }
+    }
+  }
+}
+```
+
+### Client stdio générique
+
+```json
+{
+  "command": "node",
+  "args": ["/chemin/absolu/vers/ecole-directe-mcp/dist/cli/index.js", "serve"]
+}
+```
+
+Lecture seule : même commande, avec `READ_ONLY=true` dans l'environnement du
+processus.
+
 ## Outils exposés
 
 | Outil | Rôle |
@@ -32,22 +114,81 @@ explicite au lieu de faire tomber le serveur.
 | `get_grades` | Notes d'une année scolaire, avec leur période |
 | `get_averages` | Moyennes par période, par matière et générale, calculées à partir des notes |
 | `get_homework` | Cahier de textes entre deux dates : devoirs (interrogations, pièces jointes) et contenu des séances |
-| `mark_homework_done` | Marquer un devoir fait / non fait (écriture) |
+| `mark_homework_done` | Marquer un devoir fait / non fait (**écriture**) |
 | `get_timetable` | Emploi du temps entre deux dates, trié, avec cours annulés et modifiés |
 | `get_school_life` | Vie scolaire (absences, retards, sanctions) |
 | `get_class_life` | Vie de la classe et commentaires |
 | `get_timeline` | Fil d'actualité personnel |
 | `get_messages` | Liste les messages d'un dossier (en-têtes seulement) |
 | `read_message` | Contenu d'un message, HTML retiré, avec ses pièces jointes |
+| `get_message_contacts` | Destinataires autorisés (`professeurs`, `personnels`, `entreprises`, `eleves`) |
+| `send_message` | Envoyer un message ou répondre, pièces jointes comprises (**écriture**, visible par les destinataires) |
+| `update_message_state` | Marquer lu / non lu, archiver, désarchiver ou supprimer (**écriture**) |
 | `get_documents` | Bulletins, certificats et autres documents, années archivées comprises |
 | `get_workspaces` | Espaces de travail (espaces de classe) visibles par l'élève |
 | `get_workspace_files` | Dossiers et fichiers du cloud d'un espace de travail (cours, fiches…) ; à télécharger avec `download_document`, `fileType` = `CLOUD` et `workspaceId` |
+| `get_cloud_files` | Dossiers et fichiers du cloud personnel de l'élève |
+| `create_cloud_folder` | Créer un dossier dans le cloud élève (**écriture**) |
+| `upload_cloud_file` | Téléverser un fichier dans le cloud élève (**écriture**) |
+| `rename_cloud_item` | Renommer un fichier ou dossier du cloud élève (**écriture**) |
+| `delete_cloud_items` | Mettre des éléments du cloud élève à la corbeille (**écriture**) |
+| `copy_cloud_items` | Copier des éléments du cloud élève (**écriture**) |
+| `move_cloud_items` | Déplacer des éléments du cloud élève (**écriture**) |
+| `get_qcms` | Liste des QCM et leur état (`not_started`, `in_progress`, `finished`) |
+| `get_qcm_questions` | Questions et choix d'un QCM, sans le démarrer ; images (`questionImages`, `statementImages`, `choices[].images`, `introductionImages`, `conclusionImages`) et audio (`audio`) conservés à part du texte |
+| `start_qcm` | Démarrer un QCM (**écriture**, visible par le professeur) |
+| `answer_qcm_question` | Enregistrer une réponse de QCM (**écriture**) |
+| `finish_qcm` | Rendre un QCM (**écriture**) |
 | `download_document` | Télécharge un document dans `DOWNLOAD_DIR`, sous son vrai nom, et renvoie son texte (PDF, DOCX, TXT, HTML) ; plus son chemin en local, ou un lien temporaire en HTTP |
 
-La messagerie est en deux outils parce que l'API l'impose : la liste
-renvoie `content: ""` pour chaque message, les corps n'existent que sur
-l'endpoint par message. Les pièces jointes se récupèrent avec
+La messagerie en lecture est en deux outils parce que l'API l'impose : la
+liste renvoie `content: ""` pour chaque message, les corps n'existent que
+sur l'endpoint par message. Les pièces jointes se récupèrent avec
 `download_document` en passant `fileType` = `PIECE_JOINTE`.
+`get_message_contacts` fournit l'`id` et le `type` à passer à `send_message`.
+
+`get_qcm_questions` retire le HTML des textes, mais ne jette plus les médias :
+chaque champ texte a un tableau `images` (`src` + `alt`) pour les `<img>` en
+URL ou en `data:image/...;base64,...`, et chaque question a `audio` quand
+`titreSon` / `srcSon` sont renseignés. Ces médias restent dans le JSON de
+l'outil, plus fiable pour un appelant qu'un bloc MCP `image` isolé.
+
+### Écritures et mode lecture seule
+
+Chaque outil d'écriture agit sur le **vrai** compte École Directe : un
+message part chez le professeur, un QCM rendu apparaît comme terminé, un
+fichier téléversé est dans le cloud. Les descriptions MCP le disent
+explicitement (`ATTENTION`) et demandent de n'appeler l'outil que si
+l'utilisateur l'a demandé.
+
+`READ_ONLY=true` retire **tous** les outils d'écriture de la liste MCP
+(`mark_homework_done`, `send_message`, `update_message_state`,
+`create_cloud_folder`, `upload_cloud_file`, `rename_cloud_item`,
+`delete_cloud_items`, `copy_cloud_items`, `move_cloud_items`, `start_qcm`,
+`answer_qcm_question`, `finish_qcm`). Les lectures restent disponibles,
+y compris `get_qcms`, `get_qcm_questions`, `get_message_contacts` et
+`get_cloud_files`. En HTTP, `READ_ONLY` vaut `true` par défaut.
+
+Contrats d'API vérifiés (docs communautaires Scolup/docsdirecte,
+EduWireApps/ecoledirecte-api-docs, et clients wrapdirecte, ecoledirecte-cli,
+Ecole Directe Plus) :
+
+- envoi / réponse : `POST /v3/eleves/{id}/messages.awp?verbe=post`
+- état des messages : `POST /v3/eleves/{id}/messages.awp?verbe=put`
+  (`marquerCommeLu`, `marquerCommeNonLu`, `archiver`, `desarchiver`,
+  `supprimer` avec `idDossier: -5`)
+- dossier cloud élève : `POST /v3/cloud/E/{id}.awp?verbe=post`
+- téléversement cloud : `POST /v3/televersement.awp?verbe=post&mode=CLOUD&dest=…`
+- pièce jointe de message : `POST /v3/televersement.awp?verbe=post` puis
+  `message.files` (`unc`, `libelle`)
+- contacts élèves : `POST /v3/messagerie/contacts/eleves.awp?verbe=get`
+- renommage cloud : `POST /v3/cloud/E/{id}.awp?verbe=put`
+- copie cloud : `POST /v3/cloud/E/{id}.awp?verbe=copy`
+- suppression cloud : `POST /v3/cloud/E/{id}/visibility.awp?verbe=delete`
+
+Non implémenté, faute de contrat assez sûr : écriture dans le cloud d'un
+**espace de travail** (`/v3/cloud/W/{id}` n'est décrit que comme
+« probablement identique »).
 
 En HTTP, le fichier atterrit sur le serveur, hors de portée du client : le
 chemin ne lui servirait à rien. `download_document` renvoie donc le **texte**
@@ -96,7 +237,7 @@ décrire.
 | `GET /homework`, `GET /timetable` | Devoirs et emploi du temps (`fromDate`, `toDate`) |
 | `PATCH /homework/{id}` | Cocher ou décocher un devoir, `{"done": true}` |
 | `GET /school-life`, `GET /class-life`, `GET /timeline` | Vie scolaire, vie de la classe, fil d'actualité |
-| `GET /messages`, `GET /messages/{id}` | Messagerie, en lecture seule |
+| `GET /messages`, `GET /messages/{id}` | Messagerie, en lecture seule (les écritures MCP ne sont pas encore exposées en REST) |
 | `GET /documents`, `GET /documents/download`, `GET /documents/text` | Liste, fichier, texte d'un fichier |
 | `GET /workspaces`, `GET /workspaces/{id}/files` | Espaces de travail et leurs fichiers |
 
@@ -110,7 +251,7 @@ dans le proxy : voir [Ce qui limite les dégâts](#ce-qui-limite-les-dégâts).
 - `SESSION_PATH` — chemin du fichier de session (défaut `~/.config/ecoledirecte-mcp/session.json`)
 - `DEVICE_ID_PATH` — chemin de l'identifiant d'appareil (défaut `~/.config/ecoledirecte-mcp/device-id`)
 - `DOWNLOAD_DIR` — dossier de téléchargement (défaut `~/.local/share/ecoledirecte-mcp/downloads`)
-- `READ_ONLY` — `true` pour désactiver `mark_homework_done` (défaut `false` en local)
+- `READ_ONLY` — `true` pour désactiver tous les outils d'écriture (défaut `false` en local)
 - `SESSION_MAX_AGE_MS` — âge au-delà duquel la session est rafraîchie préventivement (défaut 15 min)
 
 Transport HTTP uniquement :
@@ -214,7 +355,7 @@ part ailleurs**. Trois protections se cumulent :
 
 `READ_ONLY` vaut **`true` par défaut** sur ce transport (contre `false` en
 stdio) : il est joignable depuis d'autres machines, pas seulement par toi à
-ton clavier. `mark_homework_done` disparaît alors de la liste des outils.
+ton clavier. Tous les outils d'écriture disparaissent alors de la liste.
 
 ### Mise en route
 
@@ -416,12 +557,17 @@ utilisateurs sont illisibles et tout le monde doit se reconnecter.
 
 stdio (local), HTTP sur tailnet, et HTTP public multi-utilisateur avec OAuth
 pour un connecteur Claude.ai sont faits. Les comptes parents (plusieurs
-enfants par compte) ne sont pas encore pris en charge. Un outil d'envoi de messages reste volontairement non
-implémenté.
+enfants par compte) ne sont pas encore pris en charge.
 
-La messagerie est en **lecture seule** : lister et lire. Envoyer, répondre
-et transférer ne sont pas implémentés — ce sont des écritures visibles par
-des tiers (professeurs, administration), à n'ajouter que délibérément.
+Le serveur MCP est en lecture **et** écriture. Les écritures (messages,
+cloud élève, QCM, devoirs) restent derrière `READ_ONLY` et ne doivent
+être appelées que sur demande explicite. L'API REST, elle, n'expose encore
+que le cochage des devoirs en écriture.
+
+## Licence
+
+L'amont [Mathr81/ecole-directe-mcp](https://github.com/Mathr81/ecole-directe-mcp)
+ne déclare aucune licence. Aucun fichier `LICENSE` n'est ajouté ici.
 
 ## Développement
 
